@@ -1,0 +1,626 @@
+@startuml Signup_Sequence
+actor 사용자
+participant "UserController" as UC
+participant "EmailService" as ES
+participant "UserService" as US
+participant "UserRepository" as UR
+database "Oracle DB" as DB
+
+사용자 -> UC: 회원가입 폼 요청
+UC --> 사용자: 회원가입 폼 화면
+
+사용자 -> UC: 이메일 입력 후 인증번호 요청
+activate UC
+UC -> UC: 이메일 중복 체크
+UC -> ES: sendVerificationEmail()
+activate ES
+ES -> ES: 인증번호 생성
+ES -> ES: Gmail SMTP로 이메일 발송
+ES --> UC: 발송 성공
+deactivate ES
+UC -> UC: 세션에 인증번호 저장
+UC --> 사용자: 인증번호 발송 완료
+deactivate UC
+
+사용자 -> UC: 인증번호 입력
+activate UC
+UC -> UC: 세션의 인증번호와 비교
+UC --> 사용자: 인증 성공/실패
+deactivate UC
+
+사용자 -> UC: 회원가입 정보 제출
+activate UC
+UC -> US: userWrite()
+activate US
+US -> US: 비밀번호 암호화
+US -> UR: save()
+activate UR
+UR -> DB: INSERT INTO USERS
+DB --> UR: 성공
+UR --> US: Users 객체
+deactivate UR
+US --> UC: 회원가입 완료
+deactivate US
+UC --> 사용자: 회원가입 성공 페이지
+deactivate UC
+
+@enduml
+
+@startuml Post_Write_Sequence
+actor 사용자
+participant "PostController" as PC
+participant "PostService" as PS
+participant "PostRepository" as PR
+database "Oracle DB" as DB
+participant "File System" as FS
+
+사용자 -> PC: 게시글 작성 폼 요청
+PC --> 사용자: 작성 폼 화면
+
+사용자 -> PC: 게시글 정보 + 이미지 업로드
+activate PC
+PC -> PC: savePostImages()
+PC -> FS: 이미지 파일 저장
+FS --> PC: 저장된 경로
+PC -> PS: postWrite()
+activate PS
+PS -> PS: 게시글 정보 설정
+PS -> PR: save()
+activate PR
+PR -> DB: INSERT INTO POSTS
+DB --> PR: Posts 객체
+PR --> PS: 저장 완료
+deactivate PR
+PS --> PC: 게시글 생성 완료
+deactivate PS
+PC --> 사용자: 게시글 목록으로 리다이렉트
+deactivate PC
+
+@enduml
+
+@startuml Chat_Message_Send_Sequence
+actor 사용자A
+participant "ChatRestController" as CR
+participant "ChatService" as CS
+participant "ChatMessageRepository" as CMR
+participant "WebSocket" as WS
+actor 사용자B
+database "Oracle DB" as DB
+
+사용자A -> CR: 메시지 전송 요청
+activate CR
+CR -> CS: sendMessage()
+activate CS
+CS -> CMR: save()
+activate CMR
+CMR -> DB: INSERT INTO CHAT_MESSAGE
+DB --> CMR: ChatMessage 객체
+CMR --> CS: 저장 완료
+deactivate CMR
+CS -> WS: 메시지 브로드캐스트
+activate WS
+WS -> 사용자B: 실시간 메시지 전달
+deactivate WS
+CS --> CR: 전송 완료
+deactivate CS
+CR --> 사용자A: 응답 (200 OK)
+deactivate CR
+
+@enduml
+
+@startuml Post_Search_Sequence
+actor 사용자
+participant "PostController" as PC
+participant "PostSpecification" as PS
+participant "PostRepository" as PR
+database "Oracle DB" as DB
+
+사용자 -> PC: 검색 조건 입력 (제목, 지역, 카테고리, 가격)
+activate PC
+PC -> PS: searchPosts(조건들)
+activate PS
+PS -> PS: 동적 쿼리 생성
+PS --> PC: Specification 객체
+deactivate PS
+PC -> PR: findAll(spec, pageable)
+activate PR
+PR -> DB: SELECT * FROM POSTS WHERE ...
+DB --> PR: 검색 결과
+PR --> PC: Page<Posts>
+deactivate PR
+PC -> PC: 페이징 처리
+PC --> 사용자: 검색 결과 화면
+deactivate PC
+
+@enduml
+
+@startuml Login_Sequence
+actor 사용자
+participant "UserController" as UC
+participant "UserService" as US
+participant "UserRepository" as UR
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자 -> UC: 로그인 폼 요청
+UC --> 사용자: 로그인 폼 화면
+
+사용자 -> UC: 이메일 + 비밀번호 입력
+activate UC
+UC -> US: login(email, password)
+activate US
+US -> UR: findByEmailAndPassword()
+activate UR
+UR -> DB: SELECT * FROM USERS WHERE email=? AND password=?
+DB --> UR: Users 객체 또는 null
+UR --> US: 사용자 정보
+deactivate UR
+
+alt 로그인 성공
+    US -> US: 비밀번호 검증
+    US -> US: getUserByEmail()
+    US -> UR: findByEmail()
+    UR -> DB: SELECT * FROM USERS WHERE email=?
+    DB --> UR: Users 객체
+    UR --> US: UserDTO
+    US --> UC: UserDTO
+    UC -> Session: 세션에 userId, userName, userEmail 저장
+    UC --> 사용자: 로그인 성공 페이지
+else 로그인 실패
+    US --> UC: null
+    UC --> 사용자: 로그인 실패 페이지
+end
+deactivate US
+deactivate UC
+
+@enduml
+
+@startuml Logout_Sequence
+actor 사용자
+participant "UserController" as UC
+participant "Session" as Session
+
+사용자 -> UC: 로그아웃 요청
+activate UC
+UC -> Session: session.invalidate()
+Session -> Session: 세션 데이터 삭제
+Session --> UC: 세션 초기화 완료
+UC --> 사용자: 로그아웃 완료 페이지
+deactivate UC
+
+@enduml
+
+@startuml Post_Detail_View_Sequence
+actor 사용자
+participant "PostController" as PC
+participant "PostRepository" as PR
+participant "UserRepository" as UR
+participant "PostLikeRepository" as PLR
+participant "ReviewService" as RS
+database "Oracle DB" as DB
+
+사용자 -> PC: 게시글 상세보기 요청 (postId)
+activate PC
+PC -> PR: findById(postId)
+activate PR
+PR -> DB: SELECT * FROM POSTS WHERE postId=?
+DB --> PR: Posts 객체
+PR --> PC: Posts
+
+PC -> PC: 조회수 증가 (hit + 1)
+PC -> PR: save(post)
+PR -> DB: UPDATE POSTS SET hit=? WHERE postId=?
+DB --> PR: 업데이트 완료
+PR --> PC: 저장 완료
+deactivate PR
+
+PC -> UR: findById(userId)
+activate UR
+UR -> DB: SELECT * FROM USERS WHERE userId=?
+DB --> UR: Users 객체 (판매자 정보)
+UR --> PC: Users
+deactivate UR
+
+PC -> RS: getAverageRating(sellerId)
+activate RS
+RS -> RS: 판매자 평균 평점 계산
+RS --> PC: 평균 평점
+deactivate RS
+
+alt 로그인한 사용자
+    PC -> PLR: existsByPostIdAndUserId(postId, userId)
+    activate PLR
+    PLR -> DB: SELECT * FROM POST_LIKE WHERE postId=? AND userId=?
+    DB --> PLR: 존재 여부
+    PLR --> PC: 찜 여부 (true/false)
+    deactivate PLR
+end
+
+PC -> PC: Model에 데이터 추가
+PC --> 사용자: 게시글 상세 화면
+deactivate PC
+
+@enduml
+
+@startuml Post_Modify_Sequence
+actor 사용자
+participant "PostController" as PC
+participant "PostRepository" as PR
+participant "File System" as FS
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자 -> PC: 게시글 수정 폼 요청 (postId)
+activate PC
+PC -> Session: 세션에서 userId 확인
+Session --> PC: userId
+
+PC -> PR: findById(postId)
+activate PR
+PR -> DB: SELECT * FROM POSTS WHERE postId=?
+DB --> PR: Posts 객체
+PR --> PC: Posts
+deactivate PR
+
+PC -> PC: 본인 글인지 확인
+PC --> 사용자: 수정 폼 화면
+deactivate PC
+
+사용자 -> PC: 수정된 정보 + 새 이미지 업로드
+activate PC
+PC -> Session: 세션에서 userId 확인
+Session --> PC: userId
+
+PC -> PR: findById(postId)
+activate PR
+PR -> DB: SELECT * FROM POSTS WHERE postId=?
+DB --> PR: Posts 객체
+PR --> PC: 기존 게시글
+deactivate PR
+
+PC -> PC: 본인 글인지 확인
+PC -> PC: savePostImages() (새 이미지 저장)
+PC -> FS: 이미지 파일 저장
+FS --> PC: 저장된 경로
+
+PC -> PC: 기존 이미지 + 새 이미지 병합
+PC -> PC: 게시글 정보 업데이트
+PC -> PR: save(existingPost)
+activate PR
+PR -> DB: UPDATE POSTS SET title=?, content=?, price=?, ...
+DB --> PR: 업데이트 완료
+PR --> PC: 저장 완료
+deactivate PR
+
+PC --> 사용자: 게시글 상세 페이지로 리다이렉트
+deactivate PC
+
+@enduml
+
+@startuml Post_Delete_Sequence
+actor 사용자
+participant "PostController" as PC
+participant "PostRepository" as PR
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자 -> PC: 게시글 삭제 요청 (postId)
+activate PC
+PC -> Session: 세션에서 userId 확인
+Session --> PC: userId
+
+PC -> PR: findById(postId)
+activate PR
+PR -> DB: SELECT * FROM POSTS WHERE postId=?
+DB --> PR: Posts 객체
+PR --> PC: Posts
+deactivate PR
+
+PC -> PC: 본인 글인지 확인
+
+alt 본인 글인 경우
+    PC -> PR: deleteById(postId)
+    activate PR
+    PR -> DB: DELETE FROM POSTS WHERE postId=?
+    DB --> PR: 삭제 완료
+    PR --> PC: 삭제 성공
+    deactivate PR
+    PC --> 사용자: 게시글 목록으로 리다이렉트
+else 본인 글이 아닌 경우
+    PC --> 사용자: 권한 없음 (에러)
+end
+deactivate PC
+
+@enduml
+
+@startuml Post_Like_Toggle_Sequence
+actor 사용자
+participant "PostController" as PC
+participant "PostRepository" as PR
+participant "PostLikeRepository" as PLR
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자 -> PC: 찜하기 버튼 클릭 (postId)
+activate PC
+PC -> Session: 세션에서 userId 확인
+Session --> PC: userId
+
+alt 로그인하지 않은 경우
+    PC --> 사용자: 로그인 필요 메시지
+else 로그인한 경우
+    PC -> PR: findById(postId)
+    activate PR
+    PR -> DB: SELECT * FROM POSTS WHERE postId=?
+    DB --> PR: Posts 객체
+    PR --> PC: Posts
+    deactivate PR
+    
+    PC -> PLR: findByPostIdAndUserId(postId, userId)
+    activate PLR
+    PLR -> DB: SELECT * FROM POST_LIKE WHERE postId=? AND userId=?
+    DB --> PLR: PostLike 또는 null
+    PLR --> PC: Optional<PostLike>
+    deactivate PLR
+    
+    alt 이미 찜한 경우 (찜 취소)
+        PC -> PLR: delete(existingLike)
+        activate PLR
+        PLR -> DB: DELETE FROM POST_LIKE WHERE likeSeq=?
+        DB --> PLR: 삭제 완료
+        PLR --> PC: 삭제 성공
+        deactivate PLR
+        
+        PC -> PC: wishlistCount - 1
+        PC -> PR: save(post)
+        PR -> DB: UPDATE POSTS SET wishlistCount=? WHERE postId=?
+        DB --> PR: 업데이트 완료
+        PR --> PC: 저장 완료
+        
+        PC --> 사용자: success:true, liked:false
+    else 찜하지 않은 경우 (찜 추가)
+        PC -> PC: PostLike 객체 생성
+        PC -> PLR: save(newLike)
+        activate PLR
+        PLR -> DB: INSERT INTO POST_LIKE
+        DB --> PLR: PostLike 객체
+        PLR --> PC: 저장 완료
+        deactivate PLR
+        
+        PC -> PC: wishlistCount + 1
+        PC -> PR: save(post)
+        PR -> DB: UPDATE POSTS SET wishlistCount=?
+        DB --> PR: 업데이트 완료
+        PR --> PC: 저장 완료
+        
+        PC --> 사용자: success:true, liked:true
+    end
+end
+deactivate PC
+
+@enduml
+
+@startuml Chat_Room_Create_Sequence
+actor 사용자A
+participant "ChatController" as CC
+participant "ChatRoomService" as CRS
+participant "ChatRoomRepository" as CRR
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자A -> CC: 채팅하기 버튼 클릭 (판매자 ID, 게시글 ID)
+activate CC
+CC -> Session: 세션에서 userId 확인
+Session --> CC: userId (구매자)
+
+CC -> CRS: createOrGetRoom(postId, sellerId, buyerId)
+activate CRS
+CRS -> CRS: roomId 생성 (generateRoomId)
+CRS -> CRR: findByRoomId(roomId)
+activate CRR
+CRR -> DB: SELECT * FROM CHAT_ROOM WHERE room_id=?
+DB --> CRR: ChatRoom 또는 null
+CRR --> CRS: Optional<ChatRoom>
+deactivate CRR
+
+alt 채팅방이 이미 존재하는 경우
+    CRS --> CC: 기존 ChatRoom
+else 채팅방이 없는 경우
+    CRS -> CRS: ChatRoom 객체 생성
+    CRS -> CRR: save(chatRoom)
+    activate CRR
+    CRR -> DB: INSERT INTO CHAT_ROOM (room_id, user1_id, user2_id, post_id, ...)
+    DB --> CRR: ChatRoom 객체
+    CRR --> CRS: 저장 완료
+    deactivate CRR
+    CRS --> CC: 새 ChatRoom
+end
+deactivate CRS
+
+CC --> 사용자A: 채팅방 페이지로 리다이렉트
+deactivate CC
+
+@enduml
+
+@startuml MyPage_View_Sequence
+actor 사용자
+participant "UserController" as UC
+participant "UserRepository" as UR
+participant "PostRepository" as PR
+participant "PostLikeRepository" as PLR
+participant "TradeRepository" as TR
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자 -> UC: 마이페이지 요청
+activate UC
+UC -> Session: 세션에서 userId 확인
+Session --> UC: userId
+
+alt 로그인하지 않은 경우
+    UC --> 사용자: 로그인 페이지로 리다이렉트
+else 로그인한 경우
+    UC -> UR: findById(userId)
+    activate UR
+    UR -> DB: SELECT * FROM USERS WHERE userId=?
+    DB --> UR: Users 객체
+    UR --> UC: Users
+    deactivate UR
+    
+    UC -> PR: findByUserIdAndStatus(userId, "SELLING")
+    activate PR
+    PR -> DB: SELECT * FROM POSTS WHERE userId=? AND status='SELLING'
+    DB --> PR: 판매중 게시글 목록
+    PR --> UC: List<Posts>
+    deactivate PR
+    
+    UC -> PR: findByUserIdAndStatus(userId, "SOLD")
+    activate PR
+    PR -> DB: SELECT * FROM POSTS WHERE userId=? AND status='SOLD'
+    DB --> PR: 판매완료 게시글 목록
+    PR --> UC: List<Posts>
+    deactivate PR
+    
+    UC -> PLR: findByUserIdWithPost(userId, pageable)
+    activate PLR
+    PLR -> DB: SELECT * FROM POST_LIKE WHERE userId=? JOIN POSTS
+    DB --> PLR: 찜 목록
+    PLR --> UC: Page<PostLike>
+    deactivate PLR
+    
+    UC -> TR: findByBuyerIdOrSellerId(userId)
+    activate TR
+    TR -> DB: SELECT * FROM TRADE WHERE buyer_id=? OR seller_id=?
+    DB --> TR: 거래 목록
+    TR --> UC: List<Trade>
+    deactivate TR
+    
+    UC -> UC: Model에 데이터 추가
+    UC --> 사용자: 마이페이지 화면
+end
+deactivate UC
+
+@enduml
+
+@startuml Review_Write_Sequence
+actor 사용자
+participant "UserController" as UC
+participant "ReviewService" as RS
+participant "ReviewRepository" as RR
+participant "UserRepository" as UR
+database "Oracle DB" as DB
+participant "Session" as Session
+
+사용자 -> UC: 리뷰 작성 요청 (거래 ID, 평점, 내용)
+activate UC
+UC -> Session: 세션에서 userId 확인
+Session --> UC: userId (리뷰 작성자)
+
+UC -> RS: createReview(tradeId, reviewerId, revieweeId, rating, content)
+activate RS
+RS -> RS: Review 객체 생성
+RS -> RR: save(review)
+activate RR
+RR -> DB: INSERT INTO REVIEW (trade_id, reviewer_id, reviewee_id, rating, ...)
+DB --> RR: Review 객체
+RR --> RS: 저장 완료
+deactivate RR
+
+RS -> UR: findById(revieweeId)
+activate UR
+UR -> DB: SELECT * FROM USERS WHERE userId=?
+DB --> UR: Users 객체 (리뷰 받는 사람)
+UR --> RS: Users
+deactivate UR
+
+RS -> RS: 평균 평점 계산
+RS -> UR: save(user) (평점 업데이트)
+activate UR
+UR -> DB: UPDATE USERS SET rating=?, reviewCount=? WHERE userId=?
+DB --> UR: 업데이트 완료
+UR --> RS: 저장 완료
+deactivate UR
+
+RS --> UC: 리뷰 작성 완료
+deactivate RS
+UC --> 사용자: 리뷰 작성 완료 페이지
+deactivate UC
+
+@enduml
+
+@startuml Trade_Complete_Sequence
+actor 판매자
+participant "TradeService" as TS
+participant "TradeRepository" as TR
+participant "PostRepository" as PR
+participant "UserRepository" as UR
+database "Oracle DB" as DB
+
+판매자 -> TS: 거래 완료 요청 (tradeId)
+activate TS
+TS -> TR: findById(tradeId)
+activate TR
+TR -> DB: SELECT * FROM TRADE WHERE trade_id=?
+DB --> TR: Trade 객체
+TR --> TS: Trade
+deactivate TR
+
+TS -> TS: 거래 상태를 COMPLETED로 변경
+TS -> TS: completedAt 설정
+TS -> TR: save(trade)
+activate TR
+TR -> DB: UPDATE TRADE SET status='COMPLETED', completed_at=? WHERE trade_id=?
+DB --> TR: 업데이트 완료
+TR --> TS: 저장 완료
+deactivate TR
+
+TS -> PR: findById(postId)
+activate PR
+PR -> DB: SELECT * FROM POSTS WHERE postId=?
+DB --> PR: Posts 객체
+PR --> TS: Posts
+deactivate PR
+
+TS -> TS: 게시글 상태를 SOLD로 변경
+TS -> PR: save(post)
+activate PR
+PR -> DB: UPDATE POSTS SET status='SOLD' WHERE postId=?
+DB --> PR: 업데이트 완료
+PR --> TS: 저장 완료
+deactivate PR
+
+TS -> UR: findById(sellerId)
+activate UR
+UR -> DB: SELECT * FROM USERS WHERE userId=?
+DB --> UR: Users 객체
+UR --> TS: Users
+deactivate UR
+
+TS -> TS: 판매자 sellCount 증가
+TS -> UR: save(seller)
+activate UR
+UR -> DB: UPDATE USERS SET sellCount=? WHERE userId=?
+DB --> UR: 업데이트 완료
+UR --> TS: 저장 완료
+deactivate UR
+
+TS -> UR: findById(buyerId)
+activate UR
+UR -> DB: SELECT * FROM USERS WHERE userId=?
+DB --> UR: Users 객체
+UR --> TS: Users
+deactivate UR
+
+TS -> TS: 구매자 buyCount 증가
+TS -> UR: save(buyer)
+activate UR
+UR -> DB: UPDATE USERS SET buyCount=? WHERE userId=?
+DB --> UR: 업데이트 완료
+UR --> TS: 저장 완료
+deactivate UR
+
+TS --> 판매자: 거래 완료 처리 완료
+deactivate TS
+
+@enduml
+

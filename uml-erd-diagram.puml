@@ -1,0 +1,116 @@
+@startuml ERD_다이어그램
+!theme plain
+skinparam linetype ortho
+
+entity "USERS" {
+  * USERID : INTEGER <<PK>>
+  --
+  * EMAIL : VARCHAR(100) <<UK>>
+  * PASSWORD : VARCHAR(255)
+  * USERNAME : VARCHAR(50)
+  PHONE : VARCHAR(20)
+  PROFILEIMAGE : VARCHAR(500)
+  ADDR1 : VARCHAR(500)
+  ADDR2 : VARCHAR(500)
+  ADDR3 : VARCHAR(500)
+  ADDR4 : VARCHAR(500)
+  INTRODUCE : VARCHAR(500)
+  RATING : NUMBER(3,2)
+  REVIEWCOUNT : NUMBER
+  SELLCOUNT : NUMBER
+  BUYCOUNT : NUMBER
+  CREATEDAT : TIMESTAMP
+  UPDATEDAT : TIMESTAMP
+}
+
+entity "POSTS" {
+  * POSTID : INTEGER <<PK>>
+  --
+  * USERID : INTEGER <<FK>>
+  * TITLE : VARCHAR(200)
+  * CONTENT : VARCHAR(4000)
+  POSTIMAGE : VARCHAR(500)
+  * PRICE : NUMBER
+  * CATEGORY : VARCHAR(50)
+  * LOCATION : VARCHAR(100)
+  CONDITIONSTATUS : VARCHAR(20)
+  TRADEMETHOD : VARCHAR(50)
+  NEGOTIABLE : CHAR(1)
+  STATUS : VARCHAR(20)
+  HIT : NUMBER
+  WISHLISTCOUNT : NUMBER
+  CREATEDAT : TIMESTAMP
+  UPDATEDAT : TIMESTAMP
+}
+
+entity "POST_LIKE" {
+  * LIKESEQ : INTEGER <<PK>>
+  --
+  * POSTID : INTEGER <<FK>>
+  * USERID : INTEGER <<FK>>
+  CREATEDAT : TIMESTAMP
+}
+
+entity "CHAT_ROOM" {
+  * id : BIGINT <<PK>>
+  --
+  * room_id : VARCHAR <<UK>>
+  * user1_id : VARCHAR
+  * user2_id : VARCHAR
+  post_id : BIGINT
+  created_at : TIMESTAMP
+  last_message_at : TIMESTAMP
+  last_message : VARCHAR(2000)
+  user1_left : BOOLEAN
+  user2_left : BOOLEAN
+}
+
+entity "CHAT_MESSAGE" {
+  * id : BIGINT <<PK>>
+  --
+  * sender_id : VARCHAR
+  * receiver_id : VARCHAR
+  * room_id : VARCHAR
+  * content : VARCHAR(2000)
+  type : VARCHAR
+  * timestamp : TIMESTAMP
+  is_read : BOOLEAN
+}
+
+entity "TRADE" {
+  * trade_id : BIGINT <<PK>>
+  --
+  * post_id : BIGINT
+  * seller_id : VARCHAR
+  * buyer_id : VARCHAR
+  * room_id : VARCHAR
+  * status : VARCHAR
+  * created_at : TIMESTAMP
+  completed_at : TIMESTAMP
+}
+
+entity "REVIEW" {
+  * review_id : BIGINT <<PK>>
+  --
+  * trade_id : BIGINT <<FK>>
+  * reviewer_id : VARCHAR
+  * reviewee_id : VARCHAR
+  response_speed : INTEGER
+  * rating : INTEGER
+  manner_score : INTEGER
+  will_trade_again : CHAR(1)
+  review_content : VARCHAR(2000)
+  * created_at : TIMESTAMP
+}
+
+' 관계 정의
+USERS ||--o{ POSTS : "작성"
+USERS ||--o{ POST_LIKE : "찜하기"
+POSTS ||--o{ POST_LIKE : "찜받기"
+POSTS ||--o{ CHAT_ROOM : "관련"
+POSTS ||--o{ TRADE : "거래"
+CHAT_ROOM ||--o{ CHAT_MESSAGE : "메시지"
+TRADE ||--o{ REVIEW : "리뷰"
+
+@enduml
+

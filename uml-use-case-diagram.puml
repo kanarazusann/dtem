@@ -1,0 +1,41 @@
+@startuml Use_Case_Diagram
+!theme plain
+
+title 오늘득템 사용자 케이스 다이어그램
+
+actor "일반 사용자" as User
+actor "판매자" as Seller
+actor "구매자" as Buyer
+
+rectangle "사용자 관리" {
+    User --> (회원가입)
+    User --> (이메일 인증)
+    User --> (로그인)
+    User --> (로그아웃)
+    User --> (마이페이지 조회)
+    User --> (회원정보 수정)
+    User --> (비밀번호 변경)
+    User --> (회원 탈퇴)
+}
+
+rectangle "게시판 관리" {
+    Seller --> (상품 등록)
+    Seller --> (이미지 업로드)
+    User --> (상품 목록 조회)
+    User --> (상품 검색)
+    User --> (상품 상세 조회)
+    Seller --> (상품 수정)
+    Seller --> (상품 삭제)
+    User --> (찜하기)
+}
+
+rectangle "채팅/거래" {
+    Buyer --> (채팅방 생성)
+    User --> (실시간 채팅)
+    User --> (거래 진행)
+    Seller --> (거래 완료)
+    User --> (평가/리뷰 작성)
+}
+
+@enduml
+
