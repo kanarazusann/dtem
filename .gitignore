@@ -36,12 +36,4 @@ out/
 ### VS Code ###
 .vscode/
 
-### Application Properties (민감한 정보 포함) ###
-src/main/resources/application.properties
-
-### 업로드된 파일 (개인 파일) ###
-src/main/resources/static/uploads/**
-!src/main/resources/static/uploads/.gitkeep
-
-### UML 다이어그램 (선택사항) ###
-# .puml
+.puml
